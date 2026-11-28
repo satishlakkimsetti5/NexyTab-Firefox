@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NexyTab settings</title>
+<link rel="stylesheet" href="popup.css">
+<link rel="stylesheet" href="settings.css">
+<main>
+  <header>
+    <img src="icons/nexytab.svg" width="44" height="44" alt="">
+    <h1>NexyTab <small>6.0</small></h1>
+    <a href="popup.html?dashboard">Open dashboard</a>
+  </header>
+  <form id="options">
+    <section>
+      <h2>Rotation</h2>
+      <label>Rotation window <select id="window"></select></label>
+      <label>Seconds per tab <input id="interval" type="number" min="1" max="3600" required></label>
+      <label><input id="shuffle" type="checkbox"> Shuffle</label>
+      <label><input id="preload" type="checkbox"> Smart Preloading</label>
+      <label><input id="skipPinned" type="checkbox"> Skip pinned tabs</label>
+      <label><input id="skipAudible" type="checkbox"> Skip audible tabs</label>
+      <label>Excluded sites <textarea id="exclude" rows="3" placeholder="example.com"></textarea></label>
+      <p>Use one hostname per line. Subdomains are included.</p>
+      <label><input id="sleeping" type="checkbox"> Tab Sleeping</label>
+      <p>Firefox can discard every background tab outside the preload queue, including skipped, pinned, and audible tabs. Unsaved work and audio may be lost.</p>
+    </section>
+    <section>
+      <h2>Auto-pause and recovery</h2>
+      <label><input id="autoPause" type="checkbox"> Pause on manual activity</label>
+      <p>Tab and window controls work without site access. Page click, wheel and keyboard detection needs site access. Firefox blocks scripts on browser pages, some Mozilla sites, and other restricted pages.</p>
+      <label>Site for activity detection <input id="origin" placeholder="https://example.com"></label>
+      <div class="actions"><button type="button" id="grant">Allow this site</button><button type="button" id="grant-all">Allow all HTTP(S) sites</button></div>
+      <div id="origins"></div>
+      <label><input id="recover" type="checkbox"> Resume after Firefox restarts if it was playing</label>
+      <p>Recovery uses the last focused normal window. A manual or automatic pause clears recovery.</p>
+    </section>
+    <section>
+      <h2>Playlists</h2>
+      <label>Playlist for rotation <select id="playlist"></select></label>
+      <label>Playlists <textarea id="playlists" rows="4" spellcheck="false" placeholder="Morning | https://example.com/"></textarea></label>
+      <p>Use one name and exact tab URL per line, separated by <code>|</code>. Repeat a name to add more tabs.</p>
+    </section>
+    <section>
+      <h2>Per-tab timing</h2>
+      <label>Timing rules <textarea id="rules" rows="4" spellcheck="false" placeholder="https://example.com/ | 30 | 300"></textarea></label>
+      <p>Use exact URL | rotation seconds | reload seconds. Enter 0 to inherit the main rotation interval or turn off automatic reload. Independent reload rules keep running while rotation is paused and can wake a sleeping tab.</p>
+    </section>
+    <section>
+      <h2>Appearance and shortcuts</h2>
+      <label>Theme <select id="theme"><option value="dark">Dark</option><option value="light">Light</option><option value="amoled">AMOLED</option><option value="system">System</option></select></label>
+      <ul id="shortcuts"></ul>
+      <p>Change shortcuts in Firefox’s Manage Extension Shortcuts screen.</p>
+    </section>
+    <div class="actions">
+      <button type="submit" class="primary">Save settings</button>
+      <button type="button" id="export">Export</button>
+      <button type="button" id="import">Import</button>
+      <button type="button" id="reset">Reset</button>
+      <input type="file" id="file" accept=".json,application/json" hidden>
+    </div>
+  </form>
+  <p id="status" role="status"></p>
+</main>
+<script type="module" src="settings.js"></script>
+</html>

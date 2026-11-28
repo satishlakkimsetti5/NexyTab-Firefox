@@ -1,0 +1,63 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {awakeTargets, eligible, seconds, sequential, settings, shuffleUpcoming} from "../model.js";
+
+test("seconds are whole numbers from 1 to 3600 inclusive", () => {
+  assert.equal(seconds("1"), 1);
+  assert.equal(seconds(3600), 3600);
+  for (const invalid of [0, 3601, 2.5, NaN, Infinity, "2s", "", null]) {
+    assert.equal(seconds(invalid, 5), 5);
+  }
+});
+
+test("rotation filters explicit exclusions and exact playlist URLs", () => {
+  const tabs = [
+    {id: 1, index: 0, pinned: true, url: "https://yes.example/"},
+    {id: 2, index: 1, audible: true, url: "https://yes.example/"},
+    {id: 3, index: 2, url: "https://sub.no.example/"},
+    {id: 4, index: 3, url: "https://notno.example/"},
+    {id: 5, index: 4, url: "about:home"}
+  ];
+  const config = settings({skipPinned: true, skipAudible: true, exclude: ["No.Example"]});
+  assert.deepEqual(eligible(tabs, config).map(tab => tab.id), [4, 5]);
+  const playlist = settings({...config, playlist: "Work", playlists: [{name: "Work", urls: ["about:home"]}]});
+  assert.deepEqual(eligible(tabs, playlist).map(tab => tab.id), [5]);
+});
+
+test("sequential traversal wraps from excluded active tabs in both directions", () => {
+  const tabs = [{id: 1, index: 0}, {id: 3, index: 2}, {id: 4, index: 3}];
+  assert.deepEqual(sequential(tabs, {id: 2, index: 1}), [3, 4, 1]);
+  assert.deepEqual(sequential(tabs, {id: 2, index: 1}, -1), [1, 4, 3]);
+  assert.deepEqual(sequential(tabs, tabs[2]), [1, 3]);
+});
+
+test("shuffle keeps a stable preview across laps and reconciles tab changes", () => {
+  const state = {queue: [], seen: [], preview: []};
+  let ids = [1, 2, 3, 4, 5];
+  let active = 1;
+  const random = () => 0.1;
+  const initial = shuffleUpcoming(ids, active, state, random);
+  assert.deepEqual(shuffleUpcoming(ids, active, state, random), initial);
+  for (let turn = 0; turn < 30; turn++) {
+    const queue = shuffleUpcoming(ids, active, state, random);
+    assert.equal(new Set(queue).size, ids.length - 1);
+    assert(!queue.includes(active));
+    const destination = queue[0];
+    assert.equal(shuffleUpcoming(ids, destination, state, random)[0], queue[1]);
+    active = destination;
+  }
+  ids = ids.filter(id => id !== 4).concat(9);
+  const changed = shuffleUpcoming(ids, active, state, random);
+  assert(!changed.includes(4));
+  assert(changed.includes(9));
+});
+
+test("preloading leaves room for the active tab and respects a short queue", () => {
+  const queue = Array.from({length: 15}, (_, index) => index + 1);
+  for (const [interval, amount] of [[1, 11], [2, 10], [11, 1], [3600, 1]]) {
+    assert.deepEqual(awakeTargets(queue, interval, true), queue.slice(0, amount));
+  }
+  assert.deepEqual(awakeTargets([1], 1, true), [1]);
+  assert.deepEqual(awakeTargets([], 1, true), []);
+  assert.deepEqual(awakeTargets(queue, 1, false), []);
+});

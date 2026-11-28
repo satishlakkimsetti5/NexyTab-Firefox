@@ -1,86 +1,62 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>NexyTab Controls</title>
-  <link rel="stylesheet" href="popup.css">
-  
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@700&display=swap" rel="stylesheet">
-</head>
-<body>
-  
-  <div class="button-group">
-    
-    <!-- 1. RELOAD ALL (Orange, Standard Repeat) -->
-    <button type="button" id="reload-all" title="Reload All Tabs" aria-label="Reload All Tabs">
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z"/>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NexyTab</title>
+<link rel="stylesheet" href="popup.css">
+<main>
+  <header>
+    <img src="icons/nexytab.svg" alt="" width="22" height="22">
+    <strong>NexyTab</strong><small>6.0</small>
+    <button id="settings" class="settings" title="Settings" aria-label="Settings">⚙</button>
+  </header>
+  <div class="transport" aria-label="Playback controls">
+    <button id="shuffle" aria-pressed="false" aria-label="Shuffle" title="Shuffle">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h3c4 0 6 12 10 12h5m-4-4 4 4-4 4M3 18h3c1 0 2-1 3-3m5-6c1-2 2-3 3-3h4m-4-4 4 4-4 4"/></svg>
+    </button>
+    <button id="previous" aria-label="Previous tab" title="Previous tab">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path class="solid" d="M5 5h3v14H5zm14 0L8 12l11 7z"/></svg>
+    </button>
+    <button id="play" class="play" aria-label="Play" title="Play">
+      <svg viewBox="0 0 60 60" aria-hidden="true">
+        <path class="solid triangle" d="M22 18v24l21-12z"/>
+        <path class="solid bars" d="M20 18h7v24h-7zm13 0h7v24h-7z"/>
       </svg>
     </button>
-    
-    <!-- 2. Random Tab (Green, User Preferred Shuffle Icon) -->
-    <button type="button" id="random" title="Go To Random Tab" aria-label="Go To Random Tab">
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M14.83 13.41L13.42 14.82L16.55 17.95L14.5 20H20V14.5L17.96 16.54L14.83 13.41ZM14.5 4L16.54 6.04L4 18.59L5.41 20L17.96 7.46L20 9.5V4H14.5ZM5.41 4L4 5.41L10.59 12L12 10.59L5.41 4Z"/>
-      </svg>
+    <button id="next" aria-label="Next tab" title="Next tab">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path class="solid" d="M19 5h-3v14h3zM5 5l11 7-11 7z"/></svg>
     </button>
-
-    <!-- 3. Previous Tab -->
-    <button type="button" id="left" title="Previous Tab" aria-label="Previous Tab">
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M6 6h2v12H6zm3.5 6l8.5 6V6z" />
-      </svg>
+    <button id="sleeping" aria-pressed="false" aria-label="Tab Sleeping" title="Tab Sleeping">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 14a9 9 0 0 1-11-11 9 9 0 1 0 11 11Z"/></svg>
     </button>
-    
-    <!-- 4. Play/Pause -->
-    <button type="button" id="play-pause" title="Start Rotating Tabs" aria-label="Start Rotating Tabs">
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M8 5v14l11-7z" />
-      </svg>
-    </button>
-    
-    <!-- 5. Next Tab -->
-    <button type="button" id="right" title="Next Tab" aria-label="Next Tab">
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z" />
-      </svg>
-    </button>
-
-    <!-- 6. RELOAD CURRENT (Green, Repeat One Icon) -->
-    <button type="button" id="reload-current" title="Reload Current Tab" aria-label="Reload Current Tab">
-       <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4zm-4-2V9h-1l-2 1v1h1.5v4H13z"/>
-      </svg>
-    </button>
-
-    <!-- 7. Tab Sleeping Toggle (Button Style) -->
-    <button type="button" id="sleep-toggle" title="Tab Sleeping - OFF" aria-label="Toggle Tab Sleeping">
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M12 3c-4.97 0-9 4.03-9 9s4.03 9 9 9 9-4.03 9-9c0-.46-.04-.92-.1-1.36-.98 1.37-2.58 2.26-4.4 2.26-2.98 0-5.4-2.42-5.4-5.4 0-1.81.89-3.42 2.26-4.4-.44-.06-.9-.1-1.36-.1z"/>
-      </svg>
-    </button>
-
-    <!-- 8. Time Stepper -->
-    <div class="time-stepper">
-      <!-- Fixed: Removed periods from titles/labels -->
-      <button type="button" id="time-decrease" title="Decrease Time" aria-label="Decrease Time">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M19 13H5v-2h14v2z"/>
-        </svg>
-      </button>
-      <output id="time-display" aria-live="polite">1s</output>
-      <button type="button" id="time-increase" title="Increase Time" aria-label="Increase Time">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/>
-        </svg>
-      </button>
-    </div>
-    
   </div>
-
-  <script src="popup.js"></script>
-</body>
+  <div class="interval">
+    <label for="slider">Timer</label><input id="slider" type="range" min="1" max="60" step="1" aria-label="Quick rotation timer in seconds">
+    <input id="interval" type="number" min="1" max="3600" step="1" required aria-label="Rotation interval in seconds"><span>s</span>
+  </div>
+  <footer>
+    <span id="status" role="status">Loading</span>
+    <label title="Exclude pinned tabs from rotation"><input id="skipPinned" type="checkbox">Skip pinned</label>
+    <label title="Pause rotation on manual activity"><input id="autoPause" type="checkbox">Auto-pause</label>
+  </footer>
+  <section id="dashboard" hidden>
+    <div class="dashboard-actions">
+      <label>Rotation window <select id="window"></select></label>
+      <button id="kiosk">Full screen</button>
+      <button id="reload">Reload current</button>
+      <button id="reload-all">Reload all</button>
+    </div>
+    <h2>Upcoming tabs</h2>
+    <ol id="queue"></ol>
+  </section>
+</main>
+<dialog id="sleep-warning">
+  <form method="dialog">
+    <strong>Enable Tab Sleeping?</strong>
+    <p>Background tabs outside the preload queue can be discarded, including pinned, audible, and skipped tabs. Unsaved work and audio may be lost.</p>
+    <button value="cancel" autofocus>Cancel</button>
+    <button value="enable">Enable</button>
+  </form>
+</dialog>
+<script type="module" src="popup.js"></script>
 </html>

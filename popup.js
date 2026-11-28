@@ -1,191 +1,119 @@
-// --- CONNECTION HANDSHAKE ---
-chrome.runtime.connect({ name: "popup-connection" });
+import {seconds} from "./model.js";
+import {get, send, fillWindows, setTheme} from "./ui.js";
 
-// --- Get DOM Elements ---
-const elements = {
-  reloadAll: document.getElementById('reload-all'),
-  random: document.getElementById('random'),
-  left: document.getElementById('left'),
-  playPause: document.getElementById('play-pause'),
-  right: document.getElementById('right'),
-  reloadCurrent: document.getElementById('reload-current'),
-  sleepToggle: document.getElementById('sleep-toggle'),
-  timeDisplay: document.getElementById('time-display'),
-  timeDecrease: document.getElementById('time-decrease'),
-  timeIncrease: document.getElementById('time-increase')
+const wide = new URLSearchParams(location.search).has("dashboard");
+const windowField = get("window");
+const activeWindow = await browser.windows.getCurrent();
+let state;
+let requests = Promise.resolve();
+let editing = false;
+let pendingState = false;
+
+if (wide) {
+  document.documentElement.classList.add("wide");
+  get("dashboard").hidden = false;
+}
+
+function render(next) {
+  state = next;
+  const {config, run} = next;
+  setTheme(config.theme);
+  const play = get("play");
+  const label = run.playing ? "Pause" : "Play";
+  play.classList.toggle("playing", run.playing);
+  play.title = label;
+  play.setAttribute("aria-label", label);
+  for (const key of ["shuffle", "sleeping"]) get(key).setAttribute("aria-pressed", config[key]);
+  for (const key of ["skipPinned", "autoPause"]) get(key).checked = config[key];
+  if (!editing && !["interval", "slider"].includes(document.activeElement?.id)) {
+    get("interval").value = config.interval;
+    get("slider").value = Math.min(60, config.interval);
+  }
+  const status = run.playing ? (run.due ? "Playing" : "Waiting") : (run.reason === "Ready" ? "Ready" : "Paused");
+  const position = next.position || "–";
+  const text = status + " · " + position + "/" + next.count;
+  if (get("status").textContent !== text) get("status").textContent = text;
+  get("status").title = run.reason + " · " + next.count + " eligible tabs";
+  if (wide) {
+    fillWindows(windowField, next.windows, run.windowId ?? activeWindow.id);
+    const queue = next.upcoming.map(id => next.tabs.find(tab => tab.id === id)?.title ?? "Tab");
+    if (JSON.stringify(queue) !== get("queue").dataset.queue) {
+      get("queue").replaceChildren(...queue.map(title => {
+        const item = document.createElement("li");
+        item.textContent = title;
+        return item;
+      }));
+      get("queue").dataset.queue = JSON.stringify(queue);
+    }
+  }
+}
+
+function update(action, extra = {}) {
+  if (action === "state" && pendingState) return requests;
+  if (action === "state") pendingState = true;
+  requests = requests.then(async () => {
+    try {
+      const next = await send(action, extra);
+      if (next.run.windowId === null && action === "state") {
+        render(await send("window", {windowId: activeWindow.id}));
+      } else {
+        render(next);
+      }
+    } catch (error) {
+      get("status").textContent = error.message;
+    } finally {
+      if (action === "state") pendingState = false;
+    }
+  });
+  return requests;
+}
+
+const patch = config => update("config", {config});
+get("play").onclick = () => update(state?.run.playing ? "pause" : "play", {
+  windowId: state?.run.windowId ?? activeWindow.id
+});
+get("settings").onclick = () => browser.runtime.openOptionsPage();
+for (const key of ["previous", "next", "reload", "reload-all"]) {
+  get(key).onclick = () => update(key, {windowId: activeWindow.id});
+}
+get("shuffle").onclick = () => patch({shuffle: !state?.config.shuffle});
+get("sleeping").onclick = () => {
+  if (state?.config.sleeping) patch({sleeping: false});
+  else get("sleep-warning").showModal();
 };
-
-// --- State Variables ---
-let currentRotationTime = 5; // Default: 5 seconds (Minimum)
-let isPlaying = false; 
-let isSleepEnabled = false; 
-
-// --- Core Functions ---
-
-// Helper: wrapper to stop rotation before performing manual actions
-function handleUserAction(actionCallback) {
-  forceStopRotation();
-  if (actionCallback) actionCallback();
-}
-
-function reloadAllTabs() {
-  chrome.runtime.sendMessage({ action: "reloadAllTabs" });
-}
-
-function reloadCurrentTab() {
-  chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-    if (tabs.length > 0) {
-      chrome.tabs.reload(tabs[0].id);
-    }
-  });
-}
-
-// Optimized: Single function for Next (1) and Previous (-1)
-function cycleTab(direction) {
-  chrome.tabs.query({ currentWindow: true }, (tabs) => {
-    if (tabs.length <= 1) return;
-    
-    const index = tabs.findIndex(tab => tab.active);
-    // Calculate next index with wrap-around
-    const nextIndex = (index + direction + tabs.length) % tabs.length;
-    
-    chrome.tabs.update(tabs[nextIndex].id, { active: true });
-  });
-}
-
-function goToRandomTab() {
-  chrome.tabs.query({ currentWindow: true }, (tabs) => {
-    if (tabs.length <= 1) return;
-    
-    const activeTabIndex = tabs.findIndex(t => t.active);
-    let nextIndex = activeTabIndex;
-    
-    // Attempt to pick a different tab
-    let attempts = 0;
-    while (nextIndex === activeTabIndex && attempts < 10) {
-      nextIndex = Math.floor(Math.random() * tabs.length);
-      attempts++;
-    }
-    
-    chrome.tabs.update(tabs[nextIndex].id, { active: true });
-  });
-}
-
-// --- UI Update Functions ---
-
-function updateDisplay(seconds) {
-  elements.timeDisplay.textContent = `${seconds}s`;
-  if (!isPlaying) {
-    elements.playPause.title = `Start Rotating Tabs (${seconds}s)`;
+get("sleep-warning").onclose = event => {
+  if (event.target.returnValue === "enable") patch({sleeping: true});
+  event.target.returnValue = "";
+};
+for (const key of ["skipPinned", "autoPause"]) get(key).onchange = event => patch({[key]: event.target.checked});
+get("interval").onchange = event => {
+  const value = seconds(event.target.value, state?.config.interval);
+  event.target.value = value;
+  get("slider").value = Math.min(60, value);
+  patch({interval: value});
+};
+get("slider").oninput = event => {
+  editing = true;
+  const value = Number(event.target.value);
+  get("interval").value = value;
+};
+get("slider").onchange = () => {
+  editing = false;
+  patch({interval: Number(get("interval").value)});
+};
+windowField.onchange = () => update("window", {windowId: Number(windowField.value)});
+get("kiosk").onclick = async () => {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await document.documentElement.requestFullscreen();
+  } catch (error) {
+    get("status").textContent = error.message;
   }
-}
-
-function updateButtonUI(isPlayingState) {
-  isPlaying = isPlayingState;
-  if (isPlaying) {
-    elements.playPause.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>`;
-    elements.playPause.title = "Stop Rotating Tabs"; 
-  } else {
-    elements.playPause.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>`;
-    updateDisplay(currentRotationTime);
-  }
-}
-
-function updateSleepToggleUI(enabled) {
-  isSleepEnabled = enabled;
-  const btn = elements.sleepToggle;
-  
-  btn.setAttribute('aria-checked', enabled);
-  if (isSleepEnabled) {
-    btn.classList.add('active'); 
-    btn.title = "Tab Sleeping - ON"; 
-  } else {
-    btn.classList.remove('active'); 
-    btn.title = "Tab Sleeping - OFF"; 
-  }
-}
-
-function forceStopRotation() {
-  if (isPlaying) {
-    chrome.runtime.sendMessage({ action: "toggleRotation", time: currentRotationTime }, (response) => {
-      if (chrome.runtime.lastError) return; // Handle connection errors silently
-      if (response) {
-        updateButtonUI(response.isPlaying); 
-      }
-    });
-  }
-}
-
-// Helper to safely update time
-function updateTime(newTime) {
-  if (newTime >= 5 && newTime <= 30) {
-    handleUserAction(); // Stop rotation when changing settings
-    currentRotationTime = newTime;
-    updateDisplay(currentRotationTime);
-    chrome.storage.local.set({ rotationTime: currentRotationTime });
-  }
-}
-
-// --- Event Listeners ---
-
-// 1. Reload All
-elements.reloadAll.addEventListener('click', () => handleUserAction(reloadAllTabs));
-
-// 2. Random Tab
-elements.random.addEventListener('click', () => handleUserAction(goToRandomTab));
-
-// 3. Previous Tab
-elements.left.addEventListener('click', () => handleUserAction(() => cycleTab(-1)));
-
-// 4. Play/Pause (Direct logic, no wrapper)
-elements.playPause.addEventListener('click', () => {
-  chrome.runtime.sendMessage(
-    { action: "toggleRotation", time: currentRotationTime },
-    (response) => {
-      if (chrome.runtime.lastError) return;
-      if (response) {
-        updateButtonUI(response.isPlaying);
-      }
-    }
-  );
+};
+document.addEventListener("fullscreenchange", () => {
+  get("kiosk").textContent = document.fullscreenElement ? "Exit full screen" : "Full screen";
 });
-
-// 5. Next Tab
-elements.right.addEventListener('click', () => handleUserAction(() => cycleTab(1)));
-
-// 6. Reload Current
-elements.reloadCurrent.addEventListener('click', () => handleUserAction(reloadCurrentTab));
-
-// 7. Sleep Toggle
-elements.sleepToggle.addEventListener('click', () => {
-  const newState = !isSleepEnabled;
-  updateSleepToggleUI(newState);
-  chrome.storage.local.set({ sleepEnabled: newState });
+browser.runtime.onMessage.addListener(message => {
+  if (message.action === "stateChanged") update("state");
 });
-
-// 8. Time Stepper
-elements.timeDecrease.addEventListener('click', () => updateTime(currentRotationTime - 1));
-elements.timeIncrease.addEventListener('click', () => updateTime(currentRotationTime + 1));
-
-// --- Initialization ---
-document.addEventListener('DOMContentLoaded', () => {
-  chrome.storage.local.get(['rotationTime', 'sleepEnabled'], (result) => {
-    // Validate saved time (min 5s)
-    let savedTime = result.rotationTime || 5;
-    if (savedTime < 5) savedTime = 5;
-    currentRotationTime = savedTime;
-    
-    // Restore sleep state
-    const savedSleepState = result.sleepEnabled || false;
-    updateSleepToggleUI(savedSleepState);
-    
-    // Sync state with background
-    chrome.runtime.sendMessage({ action: "getState" }, (response) => {
-      if (chrome.runtime.lastError) return;
-      if (response) {
-        updateButtonUI(response.isPlaying);
-      }
-      updateDisplay(currentRotationTime); 
-    });
-  });
-});
+await update("state");

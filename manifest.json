@@ -1,25 +1,36 @@
 {
   "manifest_version": 3,
   "name": "NexyTab",
-  "version": "5.3.1",
+  "version": "6.0.0",
   "description": "Navigate, reload, and auto-rotate your tabs from a simple control panel.",
   "permissions": [
     "tabs",
     "storage",
-    "alarms"
+    "alarms",
+    "scripting",
+    "webNavigation"
   ],
+  "optional_host_permissions": ["http://*/*", "https://*/*"],
   "action": {
     "default_popup": "popup.html",
-    "default_title": "NexyTab Controls"
+    "default_title": "NexyTab Controls",
+    "default_icon": "icons/nexytab.svg"
   },
   "background": {
-    "scripts": ["background.js"]
+    "page": "background.html"
+  },
+  "options_ui": {"page": "settings.html", "open_in_tab": true},
+  "commands": {
+    "toggle": {"description": "Play or pause rotation", "suggested_key": {"default": "Alt+Shift+P"}},
+    "previous": {"description": "Previous tab", "suggested_key": {"default": "Alt+Shift+Left"}},
+    "next": {"description": "Next tab", "suggested_key": {"default": "Alt+Shift+Right"}}
   },
   "icons": {
     "16": "icons/icon-16.png",
     "32": "icons/icon-32.png",
     "48": "icons/icon-48.png",
     "64": "icons/icon-64.png",
+    "96": "icons/icon-96.png",
     "128": "icons/icon-128.png",
     "256": "icons/icon-256.png",
     "512": "icons/icon-512.png"
@@ -27,7 +38,7 @@
   "browser_specific_settings": {
     "gecko": {
       "id": "nexytab@satish.dev",
-      "strict_min_version": "109.0",
+      "strict_min_version": "128.0",
       "data_collection_permissions": {
         "required": ["none"],
         "optional": []

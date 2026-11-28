@@ -1,105 +1,35 @@
-# NexyTab
+<img src="icons/nexytab.svg" width="96" alt="NexyTab mint tab icon">
 
-**NexyTab** is a minimal, fast browser extension designed to help you manage and monitor tabs. It lets you switch tabs effortlessly, reload them instantly, or run a persistent, configurable tab rotation that continues in the background.
+# NexyTab 6.0 for Firefox
 
----
+NexyTab rotates tabs in one Firefox window from a compact media-player panel. Set a whole-second interval from 1 to 3,600, choose sequential or shuffle playback, and press Play. Use **Settings → Rotation window** to switch windows or **Open dashboard** for a larger view with the upcoming queue, reload controls, and full screen.
 
-## Features
+![NexyTab 6.0 popup in Firefox](docs/popup.png)
 
-- **Navigate Tabs**  
-  Move to the previous or next tab with a single click.
+## Rotation and memory
 
-- **Auto-Rotation**  
-  Start or stop a persistent tab rotation configurable from **5 to 30 seconds**.  
-  The timer continues running even after the popup is closed.
+- Skip pinned or audible tabs, exclude hostnames and their subdomains, or select a playlist of exact URLs. These choices filter rotation. With fewer than two eligible tabs, playback waits without activating anything. With Auto-pause off, it can continue as eligible tabs appear.
+- Shuffle previews one rolling order. Each lap visits the eligible tabs once and does not immediately repeat the tab that just played. Opening, closing or moving tabs updates the queue.
+- Smart Preloading targets up to `min(available upcoming, max(1, 12 - intervalSeconds))` upcoming tabs, using the main interval. At 1 second, it targets 11 upcoming plus the active tab. At 2 seconds it targets 10 upcoming plus active. At 11 seconds and above, it targets one upcoming plus active. The extension staggers requests and leaves already-awake tabs alone.
+- Firefox 161.0 restored a discarded HTTP background tab using `tabs.reload()` without activating it in the local test. `tabs.warmup()` left the discarded tab asleep. Preloading is best effort. Approved requests can still take time to load, Firefox can refuse a tab operation, and a tab that stays discarded loads when selected. A one-second interval is a scheduling target. Firefox can delay background or minimized work.
+- **Tab Sleeping is off by default.** While playing with it enabled, NexyTab attempts to discard every background tab in the selected window outside the rolling preload queue. Skipped, pinned, and audible tabs receive no exemption. Firefox enforces its own restrictions. **Unsaved edits and audio can be lost.** Turning Tab Sleeping off stops new discard requests.
+- Upgrades preserve the saved rotation interval. Tab Sleeping requires fresh opt-in because its scope expands in 6.0.
 
-- **Tab Sleeping (🌙)**  
-  Enable *Sleep Mode* (Moon icon) to automatically discard the previous tab during rotation, significantly reducing RAM usage.
+## Auto-pause and settings
 
-- **Random Tab (🔀)**  
-  Jump to a random tab using the shuffle button.
+- Auto-pause is on by default. Manual tab activation, opening, closing and reordering, moving tabs between windows, switching Firefox windows, detectable Firefox navigation, and Previous/Next can pause playback. Press Play to resume. NexyTab ignores its own tab activations and reloads where Firefox identifies them. Firefox does not label every browser event with its origin, so equivalent actions by another extension can look manual.
+- Click, wheel, touch-scroll, and key detection on web pages need optional site access. Allow a single site or all HTTP(S) sites in Settings. Passive pointer movement and synthetic DOM events are ignored. Firefox blocks content scripts on some sites, built-in pages, and restricted frames. Firefox can report manual browser reloads and script-driven reloads identically. When only a bare reload event is available, it leaves playback running.
+- Define playlists and exact-URL timing rules in Settings. Per-tab rotation time overrides the main interval. Independent auto-reload rules are staggered and operate in the selected window while rotation is paused. They may wake sleeping tabs.
+- Settings offers dark, light, AMOLED, and system themes along with local JSON import, export, and reset. Site grants are managed separately through the site access controls. Exported settings can contain URLs you entered.
+- Restart recovery is opt-in. It restores a playing session in Firefox’s last focused normal window after startup. It does not resurrect numeric window or tab identifiers from the last browser session. Manual and automatic pauses both clear recovery.
+- Default keyboard shortcuts are Alt+Shift+P, Alt+Shift+Left, and Alt+Shift+Right. Firefox lets you change them under Manage Extension Shortcuts.
 
-- **Reload Options**  
-  - **Reload All Tabs (🔁)** — Reload all tabs (staggered to prevent browser freezing)  
-  - **Reload Current Tab (🔂)** — Reload only the active tab
+## Privacy
 
-- **Modern UI**  
-  Clean, dark-themed popup with media player–style controls and a terminal-style timer display.
+NexyTab runs locally. It has no tracking, activity log, ads, account, or runtime dependencies. Firefox's tabs permission exposes tab URLs and properties for rotation. Web Navigation identifies detectable navigation in the selected window. Scripting is used only for the opt-in page activity listener. The listener sends a pause signal without sharing event content. Preferences and the optional recovery flag use local storage. Temporary queue and scheduling state use session storage.
 
-- **Lightweight**  
-  Built using modern WebExtension APIs with minimal permissions.
+## Build and test
 
-**Tip:** Pin NexyTab to your browser toolbar for quick access.
+The extension requires Firefox 128 or later. Use Node.js 22.15 or later for development. Run `npm run lint`, `npm test`, and `npm run package`. The package is an unsigned ZIP in `dist/`. To load source for development, go to `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on**, and select `manifest.json`. The CI workflow checks the package and uploads it as a build artifact. Firefox’s distribution channel requires signing for permanent installation.
 
----
-
-## Installation (Firefox)
-
-### Temporary Installation (Development)
-
-1. Clone this repository or download the latest release.
-2. Open `about:debugging` in the Firefox address bar.
-3. Click **This Firefox** (or **This Nightly**).
-4. Click **Load Temporary Add-on**.
-5. Select the `manifest.json` file from the project folder.
-
-### Firefox Add-ons Store
-
-You can also install the published version from the Firefox Add-ons store:  
-https://addons.mozilla.org/en-US/firefox/addon/nexyTab/
-
----
-
-## Usage
-
-1. Click the **NexyTab** icon in your browser toolbar.
-2. **Set the Time**  
-   Use the `[- 1s +]` stepper to choose a rotation interval between **5 and 30 seconds**.
-3. **Tab Sleeping**  
-   Toggle the Moon icon (🌙) to enable or disable automatic tab discarding to save memory.
-
-### Controls
-
-- **Play (▶)** — Start persistent rotation  
-- **Pause (⏸)** — Stop rotation  
-- **Previous / Next (⏮ / ⏭)** — Manually navigate tabs (pauses rotation)  
-- **Tab Sleeping (🌙)** — Toggle sleep mode  
-- **Shuffle (🔀)** — Jump to a random tab  
-- **Reload All (🔁)** — Reload all tabs in the current window  
-- **Reload Current (🔂)** — Reload only the active tab  
-
-No additional configuration is required.
-
----
-
-## Folder Structure
-
-```text
-NexyTab/
-├── icons/             # All icon sizes (16x16 to 512x512)
-├── popup.html         # Extension popup interface
-├── popup.css          # Styles for the popup interface
-├── popup.js           # UI logic, state loading, and message sending
-├── background.js      # Persistent background script (alarms + rotation)
-└── manifest.json      # Metadata and permissions
-````
-
----
-
-## Permissions
-
-NexyTab requests only the following permissions:
-
-* **tabs** — Required to switch between and reload tabs
-* **storage** — Used to save user preferences (timer setting, sleep mode)
-* **alarms** — Enables the persistent background timer
-
-No tracking.
-No data collection.
-
----
-
-## License
-
-This project is licensed under the **MIT License**.
-See the `LICENSE` file for details.
+MIT licensed. See [LICENSE](LICENSE).
