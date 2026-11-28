@@ -13,6 +13,13 @@ test("seconds are whole numbers from 1 to 3600 inclusive", () => {
   }
 });
 
+test("Auto-pause defaults to off and preserves a saved choice", () => {
+  assert.equal(settings().autoPause, false);
+  assert.equal(settings({interval: 8}).autoPause, false);
+  assert.equal(settings({autoPause: true}).autoPause, true);
+  assert.equal(settings({autoPause: false}).autoPause, false);
+});
+
 test("rotation filters explicit exclusions and exact playlist URLs", () => {
   const tabs = [
     {id: 1, index: 0, pinned: true, url: "https://yes.example/"},
