@@ -2,6 +2,7 @@ import {seconds} from "./model.js";
 import {get, send, fillWindows, setTheme} from "./ui.js";
 
 const wide = new URLSearchParams(location.search).has("dashboard");
+const view = wide ? "dashboard" : "popup";
 const windowField = get("window");
 const activeWindow = await browser.windows.getCurrent();
 let state;
@@ -36,14 +37,14 @@ function render(next) {
   get("status").title = run.reason + " · " + next.count + " eligible tabs";
   if (wide) {
     fillWindows(windowField, next.windows, run.windowId ?? activeWindow.id);
-    const queue = next.upcoming.map(id => next.tabs.find(tab => tab.id === id)?.title ?? "Tab");
-    if (JSON.stringify(queue) !== get("queue").dataset.queue) {
-      get("queue").replaceChildren(...queue.map(title => {
+    const queue = JSON.stringify(next.queue);
+    if (queue !== get("queue").dataset.queue) {
+      get("queue").replaceChildren(...next.queue.map(title => {
         const item = document.createElement("li");
         item.textContent = title;
         return item;
       }));
-      get("queue").dataset.queue = JSON.stringify(queue);
+      get("queue").dataset.queue = queue;
     }
   }
 }
@@ -53,9 +54,9 @@ function update(action, extra = {}) {
   if (action === "state") pendingState = true;
   requests = requests.then(async () => {
     try {
-      const next = await send(action, extra);
+      const next = await send(action, {...extra, view});
       if (next.run.windowId === null && action === "state") {
-        render(await send("window", {windowId: activeWindow.id}));
+        render(await send("window", {windowId: activeWindow.id, view}));
       } else {
         render(next);
       }

@@ -67,6 +67,31 @@ export function canSleep(tab, config, targets) {
     && !matchesSite(tab.url, config.sleepExclude);
 }
 
+export function tabRecord({id, index, active, discarded, pinned, audible, url, title}) {
+  return {id, index, active, discarded, pinned, audible, url, title};
+}
+
+export function playerState(config, run, tabs) {
+  const {interval, shuffle, sleeping, skipPinned, autoPause, theme} = config;
+  const {playing, due, reason, windowId} = run;
+  const rotationTabs = eligible(tabs, config);
+  return {
+    config: {interval, shuffle, sleeping, skipPinned, autoPause, theme},
+    run: {playing, due, reason, windowId},
+    count: rotationTabs.length,
+    position: rotationTabs.findIndex(tab => tab.active) + 1
+  };
+}
+
+export function pruneReloadMarkers(markers, now) {
+  let nextExpiry = Infinity;
+  for (const [id, expiry] of markers) {
+    if (expiry <= now) markers.delete(id);
+    else nextExpiry = Math.min(nextExpiry, expiry);
+  }
+  return nextExpiry;
+}
+
 export function sequential(tabs, active, direction = 1) {
   const ordered = direction === 1 ? tabs : [...tabs].reverse();
   const start = ordered.findIndex(tab => direction * (tab.index - active.index) > 0);

@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {awakeTargets, canSleep, eligible, seconds, sequential, settings, shuffleUpcoming} from "../model.js";
+import {
+  awakeTargets, canSleep, eligible, playerState, pruneReloadMarkers, seconds, sequential, settings,
+  shuffleUpcoming, tabRecord
+} from "../model.js";
 
 test("seconds are whole numbers from 1 to 3600 inclusive", () => {
   assert.equal(seconds("1"), 1);
@@ -79,4 +82,34 @@ test("preloading leaves room for the active tab and respects a short queue", () 
   assert.deepEqual(awakeTargets([1], 1, true), [1]);
   assert.deepEqual(awakeTargets([], 1, true), []);
   assert.deepEqual(awakeTargets(queue, 1, false), []);
+});
+
+test("reload marker cleanup retains live markers and finds the next expiry", () => {
+  const markers = new Map([[1, 500], [2, 800], [3, 400], [4, 650]]);
+  assert.equal(pruneReloadMarkers(markers, 500), 650);
+  assert.deepEqual([...markers], [[2, 800], [4, 650]]);
+  assert.equal(pruneReloadMarkers(markers, 800), Infinity);
+  assert.equal(markers.size, 0);
+});
+
+test("tab records retain scheduler fields and omit unrelated Firefox metadata", () => {
+  const fields = {
+    id: 5, index: 3, active: false, discarded: true, pinned: true, audible: true,
+    url: "https://example.com/", title: "Example"
+  };
+  assert.deepEqual(tabRecord({...fields, favIconUrl: "data:image/png;base64,fixture", sharingState: {}}), fields);
+});
+
+test("compact player state keeps controls and eligible position without carrying tab or rule data", () => {
+  const config = settings({
+    interval: 2, shuffle: true, sleeping: true, skipPinned: true, autoPause: false, theme: "system",
+    rules: [{url: "https://example.com/", dwell: 18}]
+  });
+  const run = {playing: true, due: 123, reason: "Playing", windowId: 7, history: [1, 2]};
+  const tabs = [{index: 0, pinned: true}, {index: 1}, {index: 2, active: true}];
+  assert.deepEqual(playerState(config, run, tabs), {
+    config: {interval: 2, shuffle: true, sleeping: true, skipPinned: true, autoPause: false, theme: "system"},
+    run: {playing: true, due: 123, reason: "Playing", windowId: 7},
+    count: 2, position: 2
+  });
 });

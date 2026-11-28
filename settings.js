@@ -1,8 +1,9 @@
 import {defaults, settings} from "./model.js";
-import {get, send, fillWindows, setTheme} from "./ui.js";
+import {get, send as sendMessage, fillWindows, setTheme} from "./ui.js";
 
 const booleanFields = Object.keys(defaults).filter(key => typeof defaults[key] === "boolean");
 const allSites = ["http://*/*", "https://*/*"];
+const send = (action, extra) => sendMessage(action, {...extra, view: "settings"});
 const activeWindow = await browser.windows.getCurrent();
 let state;
 
