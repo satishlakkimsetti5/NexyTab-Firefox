@@ -1,4 +1,7 @@
-import {awakeTargets, canSleep, eligible, sequential, settings, shuffleUpcoming} from "./model.js";
+import {
+  awakeTargets, canSleep, eligible, playerState, pruneReloadMarkers, sequential, settings,
+  shuffleUpcoming, tabRecord
+} from "./model.js";
 
 const clock = "nexytab-clock";
 const scriptId = "nexytab-activity";
@@ -9,6 +12,7 @@ let run;
 let version = 0;
 let maintenance = 0;
 let timer;
+let reloadMarkerTimer;
 let ticking = false;
 let queuedTick = false;
 let expectedActivation;
@@ -19,6 +23,7 @@ let writes = Promise.resolve();
 let checkpointWrites = Promise.resolve();
 let refreshPass = 0;
 const automatedLoads = new Map();
+const reloadMarkerLifetime = 30000;
 const awakeAttempts = new Set();
 const ignored = promise => promise.catch(() => {});
 
@@ -43,7 +48,7 @@ const ready = (async () => {
   reloads = session.reloads ?? {};
   if (run.windowId !== null) {
     try {
-      windowTabs = await browser.tabs.query({windowId: run.windowId});
+      windowTabs = await queryWindowTabs(run.windowId);
       await browser.windows.get(run.windowId);
       plan();
     } catch {
@@ -68,6 +73,10 @@ function arm() {
 
 function current() {
   return windowTabs.find(tab => tab.active);
+}
+
+async function queryWindowTabs(windowId) {
+  return (await browser.tabs.query({windowId})).map(tabRecord);
 }
 
 function plan() {
@@ -96,9 +105,27 @@ function syncReloads() {
   reloads = jobs;
 }
 
+function expireReloadMarkers() {
+  reloadMarkerTimer = undefined;
+  const now = Date.now();
+  const nextExpiry = pruneReloadMarkers(automatedLoads, now);
+  if (Number.isFinite(nextExpiry)) {
+    reloadMarkerTimer = setTimeout(expireReloadMarkers, nextExpiry - now);
+  }
+}
+
+function forgetReloadMarker(tabId) {
+  if (!automatedLoads.delete(tabId) || automatedLoads.size) return;
+  clearTimeout(reloadMarkerTimer);
+  reloadMarkerTimer = undefined;
+}
+
 function reload(tabId) {
-  automatedLoads.set(tabId, Date.now() + 30000);
-  return browser.tabs.reload(tabId).catch(() => automatedLoads.delete(tabId));
+  automatedLoads.set(tabId, Date.now() + reloadMarkerLifetime);
+  if (reloadMarkerTimer === undefined) {
+    reloadMarkerTimer = setTimeout(expireReloadMarkers, reloadMarkerLifetime);
+  }
+  return browser.tabs.reload(tabId).catch(() => forgetReloadMarker(tabId));
 }
 
 function maintain() {
@@ -134,7 +161,7 @@ async function refresh(generation, resetDue = false) {
   const pass = ++refreshPass;
   const windowId = run.windowId;
   if (windowId === null) return;
-  const tabs = await browser.tabs.query({windowId}).catch(() => []);
+  const tabs = await queryWindowTabs(windowId).catch(() => []);
   if (generation !== version || pass !== refreshPass) return;
   windowTabs = tabs;
   plan();
@@ -200,7 +227,7 @@ async function tick() {
         await pause("Window closed");
         return;
       }
-      windowTabs = await browser.tabs.query({windowId});
+      windowTabs = await queryWindowTabs(windowId);
       if (generation !== version) return;
       plan();
       const active = current();
@@ -259,13 +286,24 @@ async function syncActivity() {
   }
 }
 
-async function state() {
+async function state(view) {
+  if (view === "none") return;
+  if (view === "popup") return playerState(config, run, windowTabs);
   const windows = await browser.windows.getAll({windowTypes: ["normal"]});
-  const tabs = eligible(windowTabs, config);
+  if (view === "dashboard") {
+    const titles = new Map();
+    for (const {id, title} of windowTabs) titles.set(id, title);
+    return {
+      ...playerState(config, run, windowTabs),
+      windows,
+      queue: upcoming.map(id => titles.get(id) ?? "Tab")
+    };
+  }
+  const origins = (await browser.permissions.getAll()).origins;
+  if (view === "settings") return {config, run: {windowId: run.windowId}, windows, origins};
+  const {count, position} = playerState(config, run, windowTabs);
   return {
-    config, run, upcoming, windows, tabs: windowTabs,
-    count: tabs.length, position: tabs.findIndex(tab => tab.active) + 1,
-    origins: (await browser.permissions.getAll()).origins
+    config, run, upcoming, windows, tabs: windowTabs, count, position, origins
   };
 }
 
@@ -363,7 +401,7 @@ async function request(message, sender) {
     case "state": break;
     default: throw new Error("Unknown NexyTab action.");
   }
-  return state();
+  return state(message.view);
 }
 
 let activitySync = Promise.resolve();
@@ -397,7 +435,7 @@ browser.tabs.onActivated.addListener(({tabId, windowId}) => {
 });
 browser.tabs.onCreated.addListener(tab => ignored(changed(tab.windowId, "Tab opened")));
 browser.tabs.onRemoved.addListener((id, info) => {
-  automatedLoads.delete(id);
+  forgetReloadMarker(id);
   awakeAttempts.delete(id);
   if (!info.isWindowClosing) ignored(changed(info.windowId, "Tab closed"));
 });
@@ -427,7 +465,7 @@ browser.windows.onRemoved.addListener(windowId => ignored(ready.then(async () =>
 browser.webNavigation.onCommitted.addListener(event => {
   if (event.frameId !== 0) return;
   const automated = (automatedLoads.get(event.tabId) ?? 0) > Date.now() && event.transitionType === "reload";
-  if (event.transitionType === "reload") automatedLoads.delete(event.tabId);
+  if (event.transitionType === "reload") forgetReloadMarker(event.tabId);
   if (automated) return;
   if (!["typed", "keyword", "keyword_generated", "auto_bookmark"].includes(event.transitionType)
       && !event.transitionQualifiers?.includes("forward_back")
@@ -440,13 +478,13 @@ browser.webNavigation.onCommitted.addListener(event => {
 browser.commands.onCommand.addListener(name => ignored(ready.then(async () => {
   const window = await browser.windows.getLastFocused({windowTypes: ["normal"]});
   const action = name === "toggle" ? (run.playing ? "pause" : "play") : name;
-  await request({action, windowId: window.id}, {});
+  await request({action, windowId: window.id, view: "none"}, {});
 })));
 browser.runtime.onStartup.addListener(() => ignored(ready.then(async () => {
   const {recoverPlaying} = await browser.storage.local.get("recoverPlaying");
   if (!config.recover || !recoverPlaying || run.windowId !== null) return;
   const window = await browser.windows.getLastFocused({windowTypes: ["normal"]});
-  await request({action: "play", windowId: window.id}, {});
+  await request({action: "play", windowId: window.id, view: "none"}, {});
 })));
 
 browser.runtime.onInstalled.addListener(() => ignored(ready.then(async () => {
