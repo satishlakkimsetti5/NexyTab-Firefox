@@ -73,7 +73,9 @@ get("play").onclick = () => update(state?.run.playing ? "pause" : "play", {
   windowId: state?.run.windowId ?? activeWindow.id
 });
 get("settings").onclick = () => browser.runtime.openOptionsPage();
-for (const key of ["previous", "next", "reload", "reload-all"]) {
+get("reload-current").onclick = () => update("reload", {windowId: activeWindow.id});
+get("reload").onclick = () => update("reload");
+for (const key of ["previous", "next", "reload-all"]) {
   get(key).onclick = () => update(key, {windowId: activeWindow.id});
 }
 get("shuffle").onclick = () => patch({shuffle: !state?.config.shuffle});

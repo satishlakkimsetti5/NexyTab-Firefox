@@ -61,6 +61,7 @@ function render(next) {
   get("interval").value = config.interval;
   get("theme").value = config.theme;
   get("exclude").value = config.exclude.join("\n");
+  get("sleepExclude").value = config.sleepExclude.join("\n");
   get("playlists").value = config.playlists.flatMap(list =>
     (list.urls.length ? list.urls : [""]).map(url => list.name + " | " + url)).join("\n");
   get("rules").value = config.rules.map(rule => [rule.url, rule.dwell, rule.reload].join(" | ")).join("\n");
@@ -89,7 +90,8 @@ get("options").onsubmit = event => {
     });
     await replace(settings({
       ...config, interval: get("interval").value, theme: get("theme").value,
-      exclude: lines(get("exclude").value), playlists: readPlaylists(), playlist: get("playlist").value, rules
+      exclude: lines(get("exclude").value), sleepExclude: lines(get("sleepExclude").value),
+      playlists: readPlaylists(), playlist: get("playlist").value, rules
     }));
   });
 };

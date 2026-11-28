@@ -1,4 +1,4 @@
-import {awakeTargets, eligible, sequential, settings, shuffleUpcoming} from "./model.js";
+import {awakeTargets, canSleep, eligible, sequential, settings, shuffleUpcoming} from "./model.js";
 
 const clock = "nexytab-clock";
 const scriptId = "nexytab-activity";
@@ -109,7 +109,7 @@ function maintain() {
   for (const id of awakeAttempts) if (!targets.includes(id)) awakeAttempts.delete(id);
   const jobs = [...targets.filter(id => windowTabs.some(tab => tab.id === id && tab.discarded) && !awakeAttempts.has(id))];
   if (config.sleeping) {
-    jobs.push(...windowTabs.filter(tab => !tab.active && !tab.discarded && !targets.includes(tab.id)).map(tab => tab.id));
+    jobs.push(...windowTabs.filter(tab => canSleep(tab, config, targets)).map(tab => tab.id));
   }
   const valid = () => pass === maintenance && generation === version && run.playing;
   const step = async () => {
@@ -121,7 +121,7 @@ function maintain() {
       if (targets.includes(id) && tab.discarded) {
         awakeAttempts.add(id);
         await reload(id);
-      } else if (!targets.includes(id) && config.sleeping && !tab.discarded) {
+      } else if (canSleep(tab, config, targets)) {
         await ignored(browser.tabs.discard(id));
       }
     }
@@ -337,10 +337,14 @@ async function request(message, sender) {
       }
       break;
     }
-    case "reload":
-      await interrupt("Manual reload");
-      if (current()) await reload(current().id);
+    case "reload": {
+      const windowId = message.windowId ?? run.windowId;
+      if (windowId === null) break;
+      if (windowId === run.windowId) await interrupt("Manual reload");
+      const [tab] = await browser.tabs.query({windowId, active: true});
+      if (tab) await reload(tab.id);
       break;
+    }
     case "reload-all": {
       await interrupt("Manual reload");
       const generation = version;

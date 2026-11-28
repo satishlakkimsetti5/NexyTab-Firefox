@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {awakeTargets, eligible, seconds, sequential, settings, shuffleUpcoming} from "../model.js";
+import {awakeTargets, canSleep, eligible, seconds, sequential, settings, shuffleUpcoming} from "../model.js";
 
 test("seconds are whole numbers from 1 to 3600 inclusive", () => {
   assert.equal(seconds("1"), 1);
@@ -29,6 +29,25 @@ test("sequential traversal wraps from excluded active tabs in both directions", 
   assert.deepEqual(sequential(tabs, {id: 2, index: 1}), [3, 4, 1]);
   assert.deepEqual(sequential(tabs, {id: 2, index: 1}, -1), [1, 4, 3]);
   assert.deepEqual(sequential(tabs, tabs[2]), [1, 3]);
+});
+
+test("sleep exclusions protect sites and subdomains independently of rotation filters", () => {
+  const config = settings({
+    sleeping: true, skipPinned: true, exclude: ["rotate.example"],
+    sleepExclude: ["HTTPS://KEEP.EXAMPLE./path", "keep.example", "bad host"]
+  });
+  assert.deepEqual(config.sleepExclude, ["keep.example"]);
+  assert.deepEqual(settings().sleepExclude, []);
+  const protectedTab = {id: 1, index: 0, url: "https://sub.keep.example/"};
+  const rotationOnly = {id: 2, index: 1, url: "https://rotate.example/"};
+  const similarHost = {id: 3, index: 2, url: "https://fakekeep.example/", audible: true, pinned: true};
+  assert.deepEqual(eligible([protectedTab, rotationOnly, similarHost], config), [protectedTab]);
+  assert.equal(canSleep(protectedTab, config, []), false);
+  assert.equal(canSleep(rotationOnly, config, []), true);
+  assert.equal(canSleep(similarHost, config, []), true);
+  assert.equal(canSleep(similarHost, config, [similarHost.id]), false);
+  assert.equal(canSleep({...similarHost, active: true}, config, []), false);
+  assert.equal(canSleep(similarHost, settings(), []), false);
 });
 
 test("shuffle keeps a stable preview across laps and reconciles tab changes", () => {

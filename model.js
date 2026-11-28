@@ -1,7 +1,7 @@
 export const defaults = {
   interval: 5, shuffle: false, sleeping: false, preload: true,
   skipPinned: false, skipAudible: false, autoPause: true,
-  exclude: [], playlists: [], playlist: "", rules: [],
+  exclude: [], sleepExclude: [], playlists: [], playlist: "", rules: [],
   theme: "dark", recover: false
 };
 
@@ -23,7 +23,9 @@ export function settings(value = {}) {
     if (typeof fallback === "boolean" && typeof value[key] === "boolean") result[key] = value[key];
   }
   result.interval = seconds(value.interval);
-  result.exclude = strings(value.exclude).map(host => host.toLowerCase());
+  result.exclude = strings(value.exclude).map(normalizeHost).filter(Boolean);
+  result.sleepExclude = [...new Set(strings(value.sleepExclude)
+    .map(site => hostname(site.includes("://") ? site : "https://" + site)).filter(Boolean))];
   result.theme = ["dark", "light", "amoled", "system"].includes(value.theme) ? value.theme : "dark";
   if (Array.isArray(value.playlists)) {
     result.playlists = value.playlists.filter(list => typeof list?.name === "string" && list.name.trim())
@@ -37,8 +39,18 @@ export function settings(value = {}) {
   return result;
 }
 
+function normalizeHost(host) {
+  return host.toLowerCase().replace(/\.$/, "");
+}
+
 function hostname(url) {
-  try { return new URL(url).hostname.toLowerCase(); } catch { return ""; }
+  try { return normalizeHost(new URL(url).hostname); } catch { return ""; }
+}
+
+function matchesSite(url, sites) {
+  if (!sites.length) return false;
+  const host = hostname(url);
+  return sites.some(site => host === site || host.endsWith("." + site));
 }
 
 export function eligible(tabs, config) {
@@ -46,9 +58,13 @@ export function eligible(tabs, config) {
   return [...tabs].sort((left, right) => left.index - right.index).filter(tab => {
     if ((config.skipPinned && tab.pinned) || (config.skipAudible && tab.audible)) return false;
     if (playlist && !playlist.urls.includes(tab.url)) return false;
-    const host = hostname(tab.url);
-    return !config.exclude.some(site => host === site || host.endsWith("." + site));
+    return !matchesSite(tab.url, config.exclude);
   });
+}
+
+export function canSleep(tab, config, targets) {
+  return config.sleeping && !tab.active && !tab.discarded && !targets.includes(tab.id)
+    && !matchesSite(tab.url, config.sleepExclude);
 }
 
 export function sequential(tabs, active, direction = 1) {
