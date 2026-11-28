@@ -1,6 +1,6 @@
 export const defaults = {
   interval: 5, shuffle: false, sleeping: false, preload: true,
-  skipPinned: false, skipAudible: false, autoPause: false,
+  skipPinned: false, skipAudible: false,
   exclude: [], sleepExclude: [], playlists: [], playlist: "", rules: [],
   theme: "dark", recover: false
 };
@@ -72,48 +72,32 @@ export function tabRecord({id, index, active, discarded, pinned, audible, url, t
 }
 
 export function playerState(config, run, tabs) {
-  const {interval, shuffle, sleeping, skipPinned, autoPause, theme} = config;
+  const {interval, shuffle, sleeping, skipPinned, theme} = config;
   const {playing, due, reason, windowId} = run;
   const rotationTabs = eligible(tabs, config);
   return {
-    config: {interval, shuffle, sleeping, skipPinned, autoPause, theme},
+    config: {interval, shuffle, sleeping, skipPinned, theme},
     run: {playing, due, reason, windowId},
     count: rotationTabs.length,
     position: rotationTabs.findIndex(tab => tab.active) + 1
   };
 }
 
-export function activitySite(url) {
-  try {
-    const address = new URL(url);
-    if (address.protocol === "http:" || address.protocol === "https:") {
-      return address.protocol + "//" + address.hostname + "/*";
-    }
-  } catch {
-    return null;
+export function indexTimingRules(rules) {
+  const byUrl = new Map();
+  for (const rule of rules) {
+    if (!byUrl.has(rule.url)) byUrl.set(rule.url, rule);
   }
-  return null;
+  return byUrl;
 }
 
-export function activitySites(tabs, config) {
-  const candidates = new Set(eligible(tabs, config));
-  const active = tabs.find(tab => tab.active);
-  if (active) candidates.add(active);
-  const sites = new Set();
-  for (const {url} of candidates) {
-    const site = activitySite(url);
-    if (site) sites.add(site);
+export function nextReloadId(jobs, cutoff = Infinity) {
+  let next = null;
+  for (const id of Object.keys(jobs)) {
+    const {due} = jobs[id];
+    if (due <= cutoff && (next === null || due < jobs[next].due)) next = id;
   }
-  return [...sites];
-}
-
-export function pruneReloadMarkers(markers, now) {
-  let nextExpiry = Infinity;
-  for (const [id, expiry] of markers) {
-    if (expiry <= now) markers.delete(id);
-    else nextExpiry = Math.min(nextExpiry, expiry);
-  }
-  return nextExpiry;
+  return next;
 }
 
 export function sequential(tabs, active, direction = 1) {

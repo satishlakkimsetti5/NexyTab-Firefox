@@ -2,7 +2,6 @@ import {defaults, settings} from "./model.js";
 import {get, send as sendMessage, fillWindows, setTheme} from "./ui.js";
 
 const booleanFields = Object.keys(defaults).filter(key => typeof defaults[key] === "boolean");
-const allSites = ["http://*/*", "https://*/*"];
 const send = (action, extra) => sendMessage(action, {...extra, view: "settings"});
 const activeWindow = await browser.windows.getCurrent();
 let state;
@@ -35,27 +34,9 @@ function showPlaylists(selected) {
   if (get("playlist").selectedIndex === -1) get("playlist").value = "";
 }
 
-function showOrigins(origins) {
-  get("origins").replaceChildren(...origins.map(origin => {
-    const row = document.createElement("div");
-    row.textContent = origin;
-    const remove = document.createElement("button");
-    remove.type = "button";
-    remove.textContent = "Remove access";
-    remove.setAttribute("aria-label", "Remove access to " + origin);
-    remove.onclick = () => perform(async () => {
-      await browser.permissions.remove({origins: [origin]});
-      showOrigins((await send("state")).origins);
-      report("Site access updated.");
-    });
-    row.append(remove);
-    return row;
-  }));
-}
-
 function render(next) {
   state = next;
-  const {config, windows, run, origins} = next;
+  const {config, windows, run} = next;
   setTheme(config.theme);
   fillWindows(get("window"), windows, run.windowId ?? activeWindow.id);
   for (const key of booleanFields) get(key).checked = config[key];
@@ -67,7 +48,6 @@ function render(next) {
     (list.urls.length ? list.urls : [""]).map(url => list.name + " | " + url)).join("\n");
   get("rules").value = config.rules.map(rule => [rule.url, rule.dwell, rule.reload].join(" | ")).join("\n");
   showPlaylists(config.playlist);
-  showOrigins(origins);
 }
 
 async function perform(callback) {
@@ -103,18 +83,6 @@ get("window").onchange = () => perform(async () => {
 });
 get("playlists").oninput = () => showPlaylists(get("playlist").value);
 
-async function grant(origins) {
-  const granted = await browser.permissions.request({origins});
-  showOrigins((await send("state")).origins);
-  report(granted ? "Site access granted." : "Site access declined.");
-}
-
-get("grant").onclick = () => perform(async () => {
-  const url = new URL(get("origin").value);
-  if (!["http:", "https:"].includes(url.protocol)) throw new Error("Enter an HTTP or HTTPS site.");
-  await grant([url.protocol + "//" + url.hostname + "/*"]);
-});
-get("grant-all").onclick = () => perform(() => grant(allSites));
 get("export").onclick = () => perform(async () => {
   const {config} = await send("state");
   const url = URL.createObjectURL(new Blob([JSON.stringify({schema: 1, settings: config}, null, 2)],

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  activitySites, awakeTargets, canSleep, eligible, playerState, pruneReloadMarkers, seconds, sequential, settings,
+  awakeTargets, canSleep, eligible, indexTimingRules, nextReloadId, playerState, seconds, sequential, settings,
   shuffleUpcoming, tabRecord
 } from "../model.js";
 
@@ -13,11 +13,12 @@ test("seconds are whole numbers from 1 to 3600 inclusive", () => {
   }
 });
 
-test("Auto-pause defaults to off and preserves a saved choice", () => {
-  assert.equal(settings().autoPause, false);
-  assert.equal(settings({interval: 8}).autoPause, false);
-  assert.equal(settings({autoPause: true}).autoPause, true);
-  assert.equal(settings({autoPause: false}).autoPause, false);
+test("settings ignore the retired Auto-pause field without changing other preferences", () => {
+  const config = settings({autoPause: true, interval: 8, sleeping: true, recover: true});
+  assert(!Object.hasOwn(config, "autoPause"));
+  assert.equal(config.interval, 8);
+  assert.equal(config.sleeping, true);
+  assert.equal(config.recover, true);
 });
 
 test("rotation filters explicit exclusions and exact playlist URLs", () => {
@@ -91,12 +92,12 @@ test("preloading leaves room for the active tab and respects a short queue", () 
   assert.deepEqual(awakeTargets(queue, 1, false), []);
 });
 
-test("reload marker cleanup retains live markers and finds the next expiry", () => {
-  const markers = new Map([[1, 500], [2, 800], [3, 400], [4, 650]]);
-  assert.equal(pruneReloadMarkers(markers, 500), 650);
-  assert.deepEqual([...markers], [[2, 800], [4, 650]]);
-  assert.equal(pruneReloadMarkers(markers, 800), Infinity);
-  assert.equal(markers.size, 0);
+test("reload scheduling picks the earliest due job and preserves tie order", () => {
+  const jobs = {20: {due: 800}, 10: {due: 650}, 3: {due: 650}, 2: {due: 700}};
+  assert.equal(nextReloadId(jobs, 649), null);
+  assert.equal(nextReloadId(jobs, 650), "3");
+  assert.equal(nextReloadId(jobs), "3");
+  assert.equal(nextReloadId({}), null);
 });
 
 test("tab records retain scheduler fields and omit unrelated Firefox metadata", () => {
@@ -109,29 +110,24 @@ test("tab records retain scheduler fields and omit unrelated Firefox metadata", 
 
 test("compact player state keeps controls and eligible position without carrying tab or rule data", () => {
   const config = settings({
-    interval: 2, shuffle: true, sleeping: true, skipPinned: true, autoPause: false, theme: "system",
+    interval: 2, shuffle: true, sleeping: true, skipPinned: true, theme: "system",
     rules: [{url: "https://example.com/", dwell: 18}]
   });
   const run = {playing: true, due: 123, reason: "Playing", windowId: 7, history: [1, 2]};
   const tabs = [{index: 0, pinned: true}, {index: 1}, {index: 2, active: true}];
   assert.deepEqual(playerState(config, run, tabs), {
-    config: {interval: 2, shuffle: true, sleeping: true, skipPinned: true, autoPause: false, theme: "system"},
+    config: {interval: 2, shuffle: true, sleeping: true, skipPinned: true, theme: "system"},
     run: {playing: true, due: 123, reason: "Playing", windowId: 7},
     count: 2, position: 2
   });
 });
 
-test("activity access requests only HTTP(S) sites for eligible tabs and the active tab", () => {
-  const config = settings({skipPinned: true, exclude: ["skip.example"]});
-  const tabs = [
-    {index: 0, active: true, pinned: true, url: "https://active.example:8443/path?private=1"},
-    {index: 1, url: "http://rotate.example/path"},
-    {index: 2, url: "http://rotate.example/other"},
-    {index: 3, url: "https://skip.example/"},
-    {index: 4, pinned: true, url: "https://pinned.example/"},
-    {index: 5, url: "about:home"},
-    {index: 6, url: "file:///private"},
-    {index: 7}
-  ];
-  assert.deepEqual(activitySites(tabs, config), ["http://rotate.example/*", "https://active.example/*"]);
+test("indexed timing rules keep the first rule for each exact URL", () => {
+  const url = "https://example.com/first?mode=one";
+  const first = {url, dwell: 0, reload: 10};
+  const second = {url: "https://example.com/second", dwell: 3, reload: 0};
+  const indexed = indexTimingRules([first, {url, dwell: 20, reload: 40}, second]);
+  assert.equal(indexed.get(url), first);
+  assert.equal(indexed.get(second.url), second);
+  assert.equal(indexed.get("https://example.com/first"), undefined);
 });
