@@ -8,6 +8,9 @@
   <header>
     <img src="icons/nexytab.svg" alt="" width="22" height="22">
     <strong>NexyTab</strong><small>6.0</small>
+    <button id="reload-current" class="header-reload" title="Reload current tab" aria-label="Reload current tab">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4v5h-5m5 0a8 8 0 1 0 .1 6"/></svg>
+    </button>
     <button id="settings" class="settings" title="Settings" aria-label="Settings">⚙</button>
   </header>
   <div class="transport" aria-label="Playback controls">
@@ -53,7 +56,7 @@
 <dialog id="sleep-warning">
   <form method="dialog">
     <strong>Enable Tab Sleeping?</strong>
-    <p>Background tabs outside the preload queue can be discarded, including pinned, audible, and skipped tabs. Unsaved work and audio may be lost.</p>
+    <p>Background tabs outside the preload queue can be discarded unless their site is excluded from sleeping. Pinned and audible tabs can also be discarded. Unsaved work and audio may be lost.</p>
     <button value="cancel" autofocus>Cancel</button>
     <button value="enable">Enable</button>
   </form>

@@ -20,10 +20,12 @@
       <label><input id="preload" type="checkbox"> Smart Preloading</label>
       <label><input id="skipPinned" type="checkbox"> Skip pinned tabs</label>
       <label><input id="skipAudible" type="checkbox"> Skip audible tabs</label>
-      <label>Excluded sites <textarea id="exclude" rows="3" placeholder="example.com"></textarea></label>
+      <label>Sites excluded from rotation <textarea id="exclude" rows="3" placeholder="example.com"></textarea></label>
       <p>Use one hostname per line. Subdomains are included.</p>
       <label><input id="sleeping" type="checkbox"> Tab Sleeping</label>
-      <p>Firefox can discard every background tab outside the preload queue, including skipped, pinned, and audible tabs. Unsaved work and audio may be lost.</p>
+      <label>Sites excluded from Tab Sleeping <textarea id="sleepExclude" rows="3" placeholder="example.com"></textarea></label>
+      <p>Enter one hostname or URL per line. Subdomains are included. This list only affects NexyTab’s discards.</p>
+      <p>Background tabs outside the preload queue can be discarded unless their site is excluded from sleeping. Pinned, audible, and rotation-skipped tabs can be discarded. Unsaved work and audio may be lost.</p>
     </section>
     <section>
       <h2>Auto-pause and recovery</h2>
