@@ -1,6 +1,6 @@
 export const defaults = {
   interval: 5, shuffle: false, sleeping: false, preload: true,
-  skipPinned: false, skipAudible: false, autoPause: true,
+  skipPinned: false, skipAudible: false, autoPause: false,
   exclude: [], sleepExclude: [], playlists: [], playlist: "", rules: [],
   theme: "dark", recover: false
 };

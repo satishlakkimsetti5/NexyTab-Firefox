@@ -4,7 +4,7 @@
 
 - Add whole-second rotation from 1 to 3,600 seconds, explicit window selection, rotation exclusions, and a rolling shuffle queue.
 - Stagger Smart Preloading and apply Tab Sleeping outside the awake queue, with a separate list of excluded sites.
-- Add Auto-pause, optional site activity detection, session-safe scheduling, and opt-in browser restart recovery.
+- Add opt-in Auto-pause, optional site activity detection, session-safe scheduling, and opt-in browser restart recovery.
 - Redesign the player with quick reload and apply the mint tab icon to the toolbar, extension pages, and install assets.
 - Add per-tab timing, playlists, themes, settings backup, keyboard shortcuts, and a full-screen dashboard.
 - Package Firefox MV3 builds through CI with no runtime dependencies.
