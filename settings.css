@@ -16,5 +16,3 @@ p { color: var(--muted); margin: 5px 0 12px; }
 a { color: var(--ink); text-underline-offset: 3px; }
 .actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .primary { color: #000; background: var(--accent); font-weight: 600; }
-#origins div { margin: 8px 0; overflow-wrap: anywhere; }
-#origins button { margin-left: 8px; }

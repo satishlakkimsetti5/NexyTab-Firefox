@@ -9,8 +9,6 @@ let state;
 let requests = Promise.resolve();
 let editing = false;
 let pendingState = false;
-let accessRequest = 0;
-let missingSites = [];
 
 if (wide) {
   document.documentElement.classList.add("wide");
@@ -18,8 +16,6 @@ if (wide) {
 }
 
 function render(next) {
-  const checkAccess = state?.run.windowId !== next.run.windowId || state?.config.autoPause !== next.config.autoPause
-    || state?.config.skipPinned !== next.config.skipPinned;
   state = next;
   const {config, run} = next;
   setTheme(config.theme);
@@ -29,7 +25,7 @@ function render(next) {
   play.title = label;
   play.setAttribute("aria-label", label);
   for (const key of ["shuffle", "sleeping"]) get(key).setAttribute("aria-pressed", config[key]);
-  for (const key of ["skipPinned", "autoPause"]) get(key).checked = config[key];
+  get("skipPinned").checked = config.skipPinned;
   if (!editing && !["interval", "slider"].includes(document.activeElement?.id)) {
     get("interval").value = config.interval;
     get("slider").value = Math.min(60, config.interval);
@@ -50,23 +46,6 @@ function render(next) {
       }));
       get("queue").dataset.queue = queue;
     }
-  }
-  if (checkAccess) refreshActivityAccess();
-}
-
-async function refreshActivityAccess() {
-  const pass = ++accessRequest;
-  const button = get("activity-access");
-  missingSites = [];
-  button.hidden = true;
-  if (!state?.config.autoPause) return;
-  try {
-    const sites = await send("activity-access", {windowId: state.run.windowId ?? activeWindow.id});
-    if (pass !== accessRequest) return;
-    missingSites = sites;
-    button.hidden = sites.length === 0;
-  } catch (error) {
-    if (pass === accessRequest) get("status").textContent = error.message;
   }
 }
 
@@ -91,22 +70,10 @@ function update(action, extra = {}) {
 }
 
 const patch = config => update("config", {config});
-get("play").onclick = () => {
-  const windowId = state?.run.windowId ?? activeWindow.id;
-  if (state?.run.playing) return update("pause");
-  return update("play", {windowId}).then(refreshActivityAccess);
-};
+get("play").onclick = () => update(state?.run.playing ? "pause" : "play", {
+  windowId: state?.run.windowId ?? activeWindow.id
+});
 get("settings").onclick = () => browser.runtime.openOptionsPage();
-get("activity-access").onclick = async () => {
-  if (!missingSites.length) return;
-  try {
-    const granted = await browser.permissions.request({origins: missingSites});
-    if (granted) await refreshActivityAccess();
-    else get("status").textContent = "Site access declined";
-  } catch (error) {
-    get("status").textContent = error.message;
-  }
-};
 get("reload-current").onclick = () => update("reload", {windowId: activeWindow.id});
 get("reload").onclick = () => update("reload");
 for (const key of ["previous", "next", "reload-all"]) {
@@ -121,7 +88,7 @@ get("sleep-warning").onclose = event => {
   if (event.target.returnValue === "enable") patch({sleeping: true});
   event.target.returnValue = "";
 };
-for (const key of ["skipPinned", "autoPause"]) get(key).onchange = event => patch({[key]: event.target.checked});
+get("skipPinned").onchange = event => patch({skipPinned: event.target.checked});
 get("interval").onchange = event => {
   const value = seconds(event.target.value, state?.config.interval);
   event.target.value = value;
@@ -152,6 +119,4 @@ document.addEventListener("fullscreenchange", () => {
 browser.runtime.onMessage.addListener(message => {
   if (message.action === "stateChanged") update("state");
 });
-browser.permissions.onAdded.addListener(refreshActivityAccess);
-browser.permissions.onRemoved.addListener(refreshActivityAccess);
 await update("state");
