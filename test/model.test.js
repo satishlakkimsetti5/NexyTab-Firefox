@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  awakeTargets, canSleep, eligible, playerState, pruneReloadMarkers, seconds, sequential, settings,
+  activitySites, awakeTargets, canSleep, eligible, playerState, pruneReloadMarkers, seconds, sequential, settings,
   shuffleUpcoming, tabRecord
 } from "../model.js";
 
@@ -112,4 +112,19 @@ test("compact player state keeps controls and eligible position without carrying
     run: {playing: true, due: 123, reason: "Playing", windowId: 7},
     count: 2, position: 2
   });
+});
+
+test("activity access requests only HTTP(S) sites for eligible tabs and the active tab", () => {
+  const config = settings({skipPinned: true, exclude: ["skip.example"]});
+  const tabs = [
+    {index: 0, active: true, pinned: true, url: "https://active.example:8443/path?private=1"},
+    {index: 1, url: "http://rotate.example/path"},
+    {index: 2, url: "http://rotate.example/other"},
+    {index: 3, url: "https://skip.example/"},
+    {index: 4, pinned: true, url: "https://pinned.example/"},
+    {index: 5, url: "about:home"},
+    {index: 6, url: "file:///private"},
+    {index: 7}
+  ];
+  assert.deepEqual(activitySites(tabs, config), ["http://rotate.example/*", "https://active.example/*"]);
 });

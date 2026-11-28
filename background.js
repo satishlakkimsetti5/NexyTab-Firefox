@@ -1,5 +1,5 @@
 import {
-  awakeTargets, canSleep, eligible, playerState, pruneReloadMarkers, sequential, settings,
+  activitySite, activitySites, awakeTargets, canSleep, eligible, playerState, pruneReloadMarkers, sequential, settings,
   shuffleUpcoming, tabRecord
 } from "./model.js";
 
@@ -194,7 +194,9 @@ async function activate(id, windowId, generation) {
   const tab = await browser.tabs.get(id).catch(() => null);
   if (!tab || tab.windowId !== windowId || version !== generation) return false;
   if (tab.active) return true;
-  const marker = {id, windowId};
+  const observed = !tab.discarded && tab.status === "complete" && await observe(id);
+  if (version !== generation) return false;
+  const marker = {id, windowId, observed};
   expectedActivation = marker;
   try {
     await browser.tabs.update(id, {active: true});
@@ -269,19 +271,39 @@ async function tick() {
 }
 
 async function observe(tabId) {
-  if (!config.autoPause || tabId === undefined) return;
-  await ignored(browser.scripting.executeScript({target: {tabId, allFrames: true}, files: ["activity.js"]}));
+  if (!config.autoPause || tabId === undefined) return false;
+  const results = await browser.scripting.executeScript({
+    target: {tabId, allFrames: true}, files: ["activity.js"], injectImmediately: true
+  }).catch(() => []);
+  return results.some(result => result.frameId === 0 && !result.error);
+}
+
+async function missingActivitySites(windowId) {
+  if (!config.autoPause || windowId == null) return [];
+  const tabs = await queryWindowTabs(windowId).catch(() => []);
+  const sites = activitySites(tabs, config);
+  if (!sites.length || await browser.permissions.contains({origins: sites})) return [];
+  const missing = await Promise.all(sites.map(async origin =>
+    (await browser.permissions.contains({origins: [origin]})) ? null : origin));
+  return missing.filter(Boolean);
 }
 
 async function syncActivity() {
-  const origins = (await browser.permissions.getAll()).origins.filter(origin => /^(https?|\*):/.test(origin));
+  const granted = (await browser.permissions.getAll()).origins;
+  const origins = granted.includes("<all_urls>") ? ["http://*/*", "https://*/*"]
+    : granted.filter(origin => /^(https?|\*):/.test(origin));
   const registered = await browser.scripting.getRegisteredContentScripts({ids: [scriptId]});
-  if (registered.length) await browser.scripting.unregisterContentScripts({ids: [scriptId]});
-  if (config.autoPause && origins.length) {
-    await browser.scripting.registerContentScripts([{
-      id: scriptId, matches: origins, js: ["activity.js"], allFrames: true, runAt: "document_start",
-      persistAcrossSessions: true
-    }]);
+  if (!config.autoPause || !origins.length) {
+    if (registered.length) await browser.scripting.unregisterContentScripts({ids: [scriptId]});
+  } else {
+    if (registered.length) {
+      await browser.scripting.updateContentScripts([{id: scriptId, matches: origins}]);
+    } else {
+      await browser.scripting.registerContentScripts([{
+        id: scriptId, matches: origins, js: ["activity.js"], allFrames: true, runAt: "document_start",
+        persistAcrossSessions: true
+      }]);
+    }
     await observe(current()?.id);
   }
 }
@@ -310,20 +332,31 @@ async function state(view) {
 async function request(message, sender) {
   await ready;
   if (message.action === "activity") {
-    if (sender.tab?.windowId === run.windowId && sender.tab.active) await interrupt("Page activity");
+    if (!run.playing || !config.autoPause || !sender.tab?.active || sender.tab.windowId !== run.windowId) return;
+    const site = activitySite(sender.url);
+    const generation = version;
+    if (site && await browser.permissions.contains({origins: [site]}) && generation === version) {
+      await interrupt("Page activity");
+    }
     return;
   }
   if (sender.tab && !sender.url?.startsWith(browser.runtime.getURL(""))) return;
   switch (message.action) {
+    case "activity-access":
+      return missingActivitySites(message.windowId ?? run.windowId);
     case "play": {
       const window = await browser.windows.get(message.windowId ?? run.windowId);
       if (window.type !== "normal") throw new Error("Select a normal Firefox window.");
       const generation = ++version;
+      if (config.autoPause) {
+        const [active] = await browser.tabs.query({windowId: window.id, active: true});
+        await observe(active?.id);
+        if (generation !== version) break;
+      }
       run = {...idle(), windowId: window.id, playing: true, reason: "Playing"};
       const saved = checkpoint();
       await refresh(generation, true);
       await saved;
-      if (generation === version) await observe(current()?.id);
       break;
     }
     case "pause":
@@ -425,8 +458,9 @@ browser.permissions.onAdded.addListener(() => ignored(ready.then(queueActivitySy
 browser.permissions.onRemoved.addListener(() => ignored(ready.then(queueActivitySync)));
 browser.tabs.onActivated.addListener(({tabId, windowId}) => {
   if (expectedActivation?.id === tabId && expectedActivation.windowId === windowId) {
+    const {observed} = expectedActivation;
     expectedActivation = undefined;
-    ignored(ready.then(() => observe(tabId)));
+    if (!observed) ignored(ready.then(() => observe(tabId)));
     return;
   }
   ignored(changed(windowId, "Tab switched", true).then(() => {
