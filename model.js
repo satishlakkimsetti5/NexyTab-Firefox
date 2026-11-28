@@ -83,6 +83,30 @@ export function playerState(config, run, tabs) {
   };
 }
 
+export function activitySite(url) {
+  try {
+    const address = new URL(url);
+    if (address.protocol === "http:" || address.protocol === "https:") {
+      return address.protocol + "//" + address.hostname + "/*";
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+export function activitySites(tabs, config) {
+  const candidates = new Set(eligible(tabs, config));
+  const active = tabs.find(tab => tab.active);
+  if (active) candidates.add(active);
+  const sites = new Set();
+  for (const {url} of candidates) {
+    const site = activitySite(url);
+    if (site) sites.add(site);
+  }
+  return [...sites];
+}
+
 export function pruneReloadMarkers(markers, now) {
   let nextExpiry = Infinity;
   for (const [id, expiry] of markers) {
