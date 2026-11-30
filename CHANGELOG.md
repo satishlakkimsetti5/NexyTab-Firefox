@@ -1,5 +1,11 @@
 # Changelog
 
+## 6.0.1
+
+- Skip hidden Firefox tabs during rotation.
+- Restore rotation and reload schedules from the current tabs, preserve timer resets during overlapping updates, and initialize the rotation window in Settings.
+- Add Reload all tabs to the player toolbar beside Reload current tab.
+
 ## 6.0.0
 
 - Add whole-second rotation from 1 to 3,600 seconds, explicit window selection, rotation exclusions, and a rolling shuffle queue.
