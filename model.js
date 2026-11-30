@@ -56,7 +56,7 @@ function matchesSite(url, sites) {
 export function eligible(tabs, config) {
   const playlist = config.playlists.find(list => list.name === config.playlist);
   return [...tabs].sort((left, right) => left.index - right.index).filter(tab => {
-    if ((config.skipPinned && tab.pinned) || (config.skipAudible && tab.audible)) return false;
+    if (tab.hidden || (config.skipPinned && tab.pinned) || (config.skipAudible && tab.audible)) return false;
     if (playlist && !playlist.urls.includes(tab.url)) return false;
     return !matchesSite(tab.url, config.exclude);
   });
@@ -67,8 +67,8 @@ export function canSleep(tab, config, targets) {
     && !matchesSite(tab.url, config.sleepExclude);
 }
 
-export function tabRecord({id, index, active, discarded, pinned, audible, url, title}) {
-  return {id, index, active, discarded, pinned, audible, url, title};
+export function tabRecord({id, index, active, discarded, hidden, pinned, audible, url, title}) {
+  return {id, index, active, discarded, hidden, pinned, audible, url, title};
 }
 
 export function playerState(config, run, tabs) {
