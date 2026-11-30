@@ -35,6 +35,18 @@ test("rotation filters explicit exclusions and exact playlist URLs", () => {
   assert.deepEqual(eligible(tabs, playlist).map(tab => tab.id), [5]);
 });
 
+test("rotation skips hidden Firefox tabs until they are shown", () => {
+  const tabs = [
+    {id: 1, index: 0, hidden: false},
+    {id: 2, index: 1, hidden: true},
+    {id: 3, index: 2, hidden: false}
+  ];
+  const config = settings();
+  assert.deepEqual(eligible(tabs.map(tabRecord), config).map(tab => tab.id), [1, 3]);
+  tabs[1].hidden = false;
+  assert.deepEqual(eligible(tabs.map(tabRecord), config).map(tab => tab.id), [1, 2, 3]);
+});
+
 test("sequential traversal wraps from excluded active tabs in both directions", () => {
   const tabs = [{id: 1, index: 0}, {id: 3, index: 2}, {id: 4, index: 3}];
   assert.deepEqual(sequential(tabs, {id: 2, index: 1}), [3, 4, 1]);
@@ -102,7 +114,7 @@ test("reload scheduling picks the earliest due job and preserves tie order", () 
 
 test("tab records retain scheduler fields and omit unrelated Firefox metadata", () => {
   const fields = {
-    id: 5, index: 3, active: false, discarded: true, pinned: true, audible: true,
+    id: 5, index: 3, active: false, discarded: true, hidden: false, pinned: true, audible: true,
     url: "https://example.com/", title: "Example"
   };
   assert.deepEqual(tabRecord({...fields, favIconUrl: "data:image/png;base64,fixture", sharingState: {}}), fields);
