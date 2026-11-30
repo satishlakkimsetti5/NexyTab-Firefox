@@ -1,8 +1,8 @@
 <img src="icons/nexytab.svg" width="96" alt="NexyTab mint tab icon">
 
-# NexyTab 6.0 for Firefox
+# NexyTab 6.0.1 for Firefox
 
-NexyTab rotates tabs in one Firefox window from a compact media-player panel. Set a whole-second interval from 1 to 3,600, choose sequential or shuffle playback, and press Play. Use the reload button beside Settings to reload the current tab. Use **Settings → Rotation window** to switch windows or **Open dashboard** for a larger view with the upcoming queue and full screen.
+NexyTab rotates tabs in one Firefox window from a compact media-player panel. Set a whole-second interval from 1 to 3,600, choose sequential or shuffle playback, and press Play. Use the toolbar buttons to reload the current tab or all tabs in the rotation window. Use **Settings → Rotation window** to switch windows or **Open dashboard** for a larger view with the upcoming queue and full screen.
 
 ![NexyTab 6.0 popup in Firefox](docs/popup.png)
 
