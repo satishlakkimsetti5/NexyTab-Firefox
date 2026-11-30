@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "NexyTab",
-  "version": "6.0.0",
+  "version": "6.0.1",
   "description": "Navigate, reload, and auto-rotate your tabs from a simple control panel.",
   "permissions": [
     "tabs",
