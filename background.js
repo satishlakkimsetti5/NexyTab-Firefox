@@ -21,6 +21,7 @@ let reloads = {};
 let writes = Promise.resolve();
 let checkpointWrites = Promise.resolve();
 let refreshPass = 0;
+let pendingDueReset = false;
 const awakeAttempts = new Set();
 const ignored = promise => promise.catch(() => {});
 const reload = tabId => ignored(browser.tabs.reload(tabId));
@@ -59,10 +60,12 @@ const ready = (async () => {
     try {
       windowTabs = await queryWindowTabs(run.windowId);
       await browser.windows.get(run.windowId);
-      plan();
     } catch {
+      windowTabs = [];
       run = idle();
     }
+    reconcile(false);
+    await saveSession();
   }
   arm();
 })();
@@ -145,12 +148,21 @@ function maintain() {
 }
 
 async function refresh(generation, resetDue = false) {
+  if (generation !== version) return;
   const pass = ++refreshPass;
   const windowId = run.windowId;
   if (windowId === null) return;
+  pendingDueReset ||= resetDue;
   const tabs = await queryWindowTabs(windowId).catch(() => []);
   if (generation !== version || pass !== refreshPass) return;
   windowTabs = tabs;
+  reconcile(pendingDueReset);
+  pendingDueReset = false;
+  arm();
+  await saveSession();
+}
+
+function reconcile(resetDue) {
   plan();
   syncReloads();
   if (run.playing) {
@@ -158,8 +170,6 @@ async function refresh(generation, resetDue = false) {
     else if (resetDue || !run.due) run.due = Date.now() + interval(current()) * 1000;
     maintain();
   }
-  arm();
-  await saveSession();
 }
 
 function pause(reason, preserveRecovery = false) {

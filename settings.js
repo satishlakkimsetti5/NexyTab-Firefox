@@ -110,7 +110,10 @@ get("reset").onclick = () => {
   if (window.confirm("Reset all NexyTab settings?")) perform(() => replace(defaults));
 };
 await perform(async () => {
-  render(await send("state"));
+  const next = await send("state");
+  render(next.run.windowId === null
+    ? await send("window", {windowId: activeWindow.id})
+    : next);
   for (const command of await browser.commands.getAll()) {
     const item = document.createElement("li");
     item.textContent = command.description + " · " + (command.shortcut || "Unassigned");
