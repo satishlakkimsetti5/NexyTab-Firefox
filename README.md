@@ -4,6 +4,8 @@
 
 NexyTab rotates tabs in one Firefox window from a compact media-player panel. Set a whole-second interval from 1 to 3,600, choose sequential or shuffle playback, and press Play. Use the toolbar buttons to reload the current tab or all tabs in the rotation window. Use **Settings → Rotation window** to switch windows or **Open dashboard** for a larger view with the upcoming queue and full screen.
 
+Install [NexyTab from Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/nexytab/) (Firefox 128 or later).
+
 ![NexyTab 6.0 popup in Firefox](docs/popup.png)
 
 ## Rotation and memory
